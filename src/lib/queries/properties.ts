@@ -67,8 +67,28 @@ export async function searchProperties(p: SearchParams): Promise<{ total: number
       values,
     ),
     q<{ total: number }>(`select count(*)::int as total from properties p ${sql}`, values),
-    // Pins are not sorted like the list: a price sort would hide most of the map.
-    q<Pin>(`select p.id, p.lat, p.lng, p.price, p.listing_type, p.status, p.is_demo from properties p ${sql} limit 2500`, values),
+    // Keep every pin up to 2,500. Above that, keep a spread across the result
+    // extent so one corner cannot crowd the rest of the map off. Zooming in
+    // sets bounds, and a viewport under the cap returns every home in view.
+    q<Pin>(
+      `select id, lat, lng, price, listing_type, status, is_demo from (
+         select id, lat, lng, price, listing_type, status, is_demo,
+                count(*) over () as n,
+                row_number() over (
+                  partition by width_bucket(lat, min_lat, max_lat + 1e-6, 12),
+                               width_bucket(lng, min_lng, max_lng + 1e-6, 12)
+                  order by id
+                ) as cell_rn
+         from (
+           select p.id, p.lat, p.lng, p.price, p.listing_type, p.status, p.is_demo,
+                  min(p.lat) over () as min_lat, max(p.lat) over () as max_lat,
+                  min(p.lng) over () as min_lng, max(p.lng) over () as max_lng
+           from properties p ${sql}
+         ) bounds
+       ) sampled
+       where n <= 2500 or cell_rn <= 8`,
+      values,
+    ),
   ]);
   return { total, items, pins };
 }

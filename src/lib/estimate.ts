@@ -139,7 +139,8 @@ export function estimate(kind: Kind, subject: Subject, comps: Comp[], opts: { no
   if (prepared.length < 3) {
     if (!opts.fallbackPpsf) return null;
     const value = opts.fallbackPpsf * subject.carpetSqft * subjFactor;
-    return { value, low: value * 0.8, high: value * 1.2, ppsf: value / subject.carpetSqft, confidence: "low", compsUsed: prepared.length, annualGrowth: 0, sample: prepared.some((x) => x.c.is_demo), comps: [] };
+    // fallbackPpsf comes from the illustrative locality levels in geo.ts, not from deeds.
+    return { value, low: value * 0.8, high: value * 1.2, ppsf: value / subject.carpetSqft, confidence: "low", compsUsed: prepared.length, annualGrowth: 0, sample: true, comps: [] };
   }
 
   const growth = fitGrowth(prepared.map((x) => ({ months: -x.age, ppsf: x.norm, w: x.w })));

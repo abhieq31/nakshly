@@ -46,6 +46,7 @@ describe("Nakshly Estimate", () => {
   it("falls back to market level with low confidence when comps are scarce", () => {
     const e = estimate("rent", { propertyType: "apartment", bhk: 2, carpetSqft: 800, lat: 0, lng: 0, locality: "X" }, [], { fallbackPpsf: 30 });
     expect(e?.confidence).toBe("low");
+    expect(e?.sample).toBe(true);
     expect(estimate("rent", { propertyType: "apartment", bhk: 2, carpetSqft: 800, lat: 0, lng: 0, locality: "X" }, [])).toBeNull();
   });
 });
