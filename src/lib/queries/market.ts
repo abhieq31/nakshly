@@ -30,17 +30,35 @@ export type LocalityStat = {
 export async function localityStats(city: string) {
   const q = await db();
   return q<LocalityStat>(
-    `with t as (select * from transactions where city = $1 and property_type <> 'plot')
-     select l.locality,
-       (select percentile_cont(0.5) within group (order by price / carpet_sqft) from t where t.locality = l.locality and kind = 'sale' and date > now() - interval '6 months')::float as sale_ppsf,
-       (select percentile_cont(0.5) within group (order by price / carpet_sqft) from t where t.locality = l.locality and kind = 'rent' and date > now() - interval '6 months')::float as rent_ppsf,
-       (select count(*) from t where t.locality = l.locality and kind = 'sale')::int as sales,
-       (select count(*) from t where t.locality = l.locality and kind = 'rent')::int as rents,
-       ((select percentile_cont(0.5) within group (order by price / carpet_sqft) from t where t.locality = l.locality and kind = 'sale' and date > now() - interval '6 months')
-        / nullif((select percentile_cont(0.5) within group (order by price / carpet_sqft) from t where t.locality = l.locality and kind = 'sale' and date between now() - interval '18 months' and now() - interval '12 months'), 0) - 1)::float as yoy,
-       (select count(*) from properties p where p.city = $1 and p.locality = l.locality and p.status = 'active' and p.listing_type = 'sale')::int as active_sale,
-       (select count(*) from properties p where p.city = $1 and p.locality = l.locality and p.status = 'active' and p.listing_type = 'rent')::int as active_rent
-     from (select distinct locality from t) l order by sale_ppsf desc nulls last`,
+    `with tx as (
+       select locality, kind, price / carpet_sqft as ppsf, date
+       from transactions
+       where city = $1 and property_type <> 'plot' and carpet_sqft > 0
+     ),
+     agg as (
+       select locality,
+         percentile_cont(0.5) within group (order by ppsf) filter (where kind = 'sale' and date > now() - interval '6 months') as sale_ppsf,
+         percentile_cont(0.5) within group (order by ppsf) filter (where kind = 'rent' and date > now() - interval '6 months') as rent_ppsf,
+         percentile_cont(0.5) within group (order by ppsf) filter (where kind = 'sale' and date between now() - interval '18 months' and now() - interval '12 months') as sale_prev,
+         count(*) filter (where kind = 'sale')::int as sales,
+         count(*) filter (where kind = 'rent')::int as rents
+       from tx group by locality
+     ),
+     act as (
+       select locality,
+         count(*) filter (where listing_type = 'sale')::int as active_sale,
+         count(*) filter (where listing_type = 'rent')::int as active_rent
+       from properties where city = $1 and status = 'active' group by locality
+     )
+     select a.locality,
+       a.sale_ppsf::float as sale_ppsf,
+       a.rent_ppsf::float as rent_ppsf,
+       a.sales, a.rents,
+       (a.sale_ppsf / nullif(a.sale_prev, 0) - 1)::float as yoy,
+       coalesce(p.active_sale, 0) as active_sale,
+       coalesce(p.active_rent, 0) as active_rent
+     from agg a left join act p using (locality)
+     order by a.sale_ppsf desc nulls last`,
     [city],
   );
 }
@@ -50,14 +68,38 @@ export type CityStat = { city: string; sale_ppsf: number | null; rent_ppsf: numb
 export async function cityStats() {
   const q = await db();
   return q<CityStat>(
-    `select c.city,
-       (select percentile_cont(0.5) within group (order by price / carpet_sqft) from transactions t where t.city = c.city and kind = 'sale' and property_type <> 'plot' and date > now() - interval '6 months')::float as sale_ppsf,
-       (select percentile_cont(0.5) within group (order by price / carpet_sqft) from transactions t where t.city = c.city and kind = 'rent' and date > now() - interval '6 months')::float as rent_ppsf,
-       (select count(*) from properties p where p.city = c.city and p.status = 'active' and p.listing_type = 'sale')::int as active_sale,
-       (select count(*) from properties p where p.city = c.city and p.status = 'active' and p.listing_type = 'rent')::int as active_rent,
-       ((select percentile_cont(0.5) within group (order by price / carpet_sqft) from transactions t where t.city = c.city and kind = 'sale' and property_type <> 'plot' and date > now() - interval '6 months')
-        / nullif((select percentile_cont(0.5) within group (order by price / carpet_sqft) from transactions t where t.city = c.city and kind = 'sale' and property_type <> 'plot' and date between now() - interval '18 months' and now() - interval '12 months'), 0) - 1)::float as yoy
-     from (select distinct city from properties) c order by active_sale desc`,
+    `with sale as (
+       select city,
+         percentile_cont(0.5) within group (order by price / carpet_sqft) filter (where date > now() - interval '6 months') as sale_ppsf,
+         percentile_cont(0.5) within group (order by price / carpet_sqft) filter (where date between now() - interval '18 months' and now() - interval '12 months') as sale_prev
+       from transactions
+       where kind = 'sale' and property_type <> 'plot' and carpet_sqft > 0
+       group by city
+     ),
+     rent as (
+       select city,
+         percentile_cont(0.5) within group (order by price / carpet_sqft) filter (where date > now() - interval '6 months') as rent_ppsf
+       from transactions
+       where kind = 'rent' and property_type <> 'plot' and carpet_sqft > 0
+       group by city
+     ),
+     active as (
+       select city,
+         count(*) filter (where listing_type = 'sale')::int as active_sale,
+         count(*) filter (where listing_type = 'rent')::int as active_rent
+       from properties where status = 'active' group by city
+     )
+     select c.city,
+       s.sale_ppsf::float as sale_ppsf,
+       r.rent_ppsf::float as rent_ppsf,
+       coalesce(a.active_sale, 0) as active_sale,
+       coalesce(a.active_rent, 0) as active_rent,
+       (s.sale_ppsf / nullif(s.sale_prev, 0) - 1)::float as yoy
+     from (select distinct city from properties) c
+     left join sale s on s.city = c.city
+     left join rent r on r.city = c.city
+     left join active a on a.city = c.city
+     order by active_sale desc`,
   );
 }
 

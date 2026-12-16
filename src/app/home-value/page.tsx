@@ -13,7 +13,7 @@ import { LineChart, monthLabel } from "@/components/line-chart";
 import { TrackHomeButton } from "./track-button";
 import { Footer } from "@/components/footer";
 
-export const metadata: Metadata = { title: "What's my home worth? Free home value estimate", description: "Free instant home value and rent estimate for any flat or house in India, based on nearby registered sales." };
+export const metadata: Metadata = { title: "What's my home worth? Free home value estimate", description: "Free home value and rent estimate for a flat or house in India, from nearby sales. The public demo uses sample transactions." };
 
 type SP = PageProps<"/home-value">["searchParams"];
 
@@ -71,7 +71,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
         {form}
         <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-3">
           {[
-            ["Comparable sales", "We find registered sales near your home and weight them by distance, recency and similarity."],
+            ["Comparable sales", "Nearby sales are weighted by distance, recency and similarity. The public demo uses sample transactions."],
             ["Indian adjustments", "Floor, building age, furnishing, covered parking and Vastu-preferred facing all move the number."],
             ["Shown, not hidden", "Every estimate lists the comparables it used, a range and a confidence level."],
           ].map(([t, d]) => <div key={t}><p className="font-semibold">{t}</p><p className="mt-1 text-sm text-muted">{d}</p></div>)}

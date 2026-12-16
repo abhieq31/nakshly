@@ -145,6 +145,7 @@ create table if not exists transactions (
   is_demo boolean not null default true
 );
 create index if not exists transactions_city on transactions (city, kind, locality, date);
+create index if not exists transactions_near on transactions (city, kind, lat);
 create table if not exists saved_homes (
   user_id int not null references users(id) on delete cascade,
   property_id int not null references properties(id) on delete cascade,

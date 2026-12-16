@@ -26,15 +26,15 @@ export function Gallery({ photos, alt }: { photos: string[]; alt: string }) {
   return (
     <>
       <div className="relative grid h-[260px] grid-cols-4 grid-rows-2 gap-1.5 overflow-hidden rounded-xl sm:h-[420px]">
-        <button className={`col-span-4 row-span-2 ${list.length >= 5 ? "sm:col-span-2" : ""}`} onClick={() => setOpen(0)}>
+        <button type="button" className={`col-span-4 row-span-2 ${list.length >= 5 ? "sm:col-span-2" : ""}`} onClick={() => setOpen(0)} aria-label={`Open photo 1 of ${list.length}`}>
           <img src={list[0]} alt={alt} className="h-full w-full object-cover" />
         </button>
         {list.length >= 5 && list.slice(1, 5).map((p, i) => (
-          <button key={p + i} className="hidden sm:block" onClick={() => setOpen(i + 1)}>
+          <button type="button" key={p + i} className="hidden sm:block" onClick={() => setOpen(i + 1)} aria-label={`Open photo ${i + 2} of ${list.length}`}>
             <img src={p} alt="" loading="lazy" className="h-full w-full object-cover" />
           </button>
         ))}
-        <button onClick={() => setOpen(0)} className="absolute bottom-3 right-3 flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-semibold shadow">
+        <button type="button" onClick={() => setOpen(0)} className="absolute bottom-3 right-3 flex min-h-10 items-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-semibold shadow">
           <Grid2x2 className="h-4 w-4" /> See all {list.length} photos
         </button>
       </div>

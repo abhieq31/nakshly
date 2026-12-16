@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
 import type { CardListing, Pin } from "@/lib/types";
 import { listingPrice, pinLabel } from "@/lib/format";
+import { clusterPins } from "@/lib/map-cluster";
 
 export const TILE_URL = process.env.NEXT_PUBLIC_MAP_TILE_URL ?? "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 export const TILE_ATTR = process.env.NEXT_PUBLIC_MAP_ATTRIBUTION ?? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
@@ -32,11 +33,12 @@ export function MapView({
   const layerRef = useRef<Leaflet.LayerGroup | null>(null);
   const markers = useRef(new Map<number, Leaflet.Marker>());
   const programmatic = useRef(false);
+  const armed = useRef(false);
   const lastFit = useRef<string | null>(null);
   const onMoveRef = useRef(onMove);
   const onHoverRef = useRef(onPinHover);
   const [ready, setReady] = useState(false);
-  const densityRef = useRef<() => void>(() => {});
+  const [zoomLevel, setZoomLevel] = useState(zoom);
 
   useEffect(() => {
     onMoveRef.current = onMove;
@@ -45,36 +47,38 @@ export function MapView({
 
   useEffect(() => {
     let cancelled = false;
+    let resize: ResizeObserver | null = null;
     import("leaflet").then((mod) => {
       const L = (mod as unknown as { default?: typeof Leaflet }).default ?? (mod as unknown as typeof Leaflet);
       if (cancelled || !el.current || mapRef.current) return;
       LRef.current = L;
-      const map = L.map(el.current, { zoomControl: false, preferCanvas: false }).setView(center, zoom);
+      const map = L.map(el.current, { zoomControl: false }).setView(center, zoom);
       L.control.zoom({ position: "topright" }).addTo(map);
       L.tileLayer(TILE_URL, { attribution: TILE_ATTR, maxZoom: 19 }).addTo(map);
-      // Price pills when few homes are in view, dots when crowded.
-      const density = () => {
-        const b = map.getBounds();
-        let n = 0;
-        layerRef.current?.eachLayer((l) => { if ((l as Leaflet.Marker).getLatLng && b.contains((l as Leaflet.Marker).getLatLng())) n++; });
-        el.current?.classList.toggle("kv-dense", n > 70);
-      };
-      map.on("zoomend moveend", density);
-      densityRef.current = density;
       layerRef.current = L.layerGroup().addTo(map);
       map.on("moveend", () => {
         if (programmatic.current) {
           programmatic.current = false;
           return;
         }
+        // Ignore the moveend from the initial setView / invalidateSize.
+        if (!armed.current) return;
         const b = map.getBounds();
         onMoveRef.current?.({ n: b.getNorth(), s: b.getSouth(), e: b.getEast(), w: b.getWest() });
       });
+      map.on("zoomend", () => setZoomLevel(map.getZoom()));
+      resize = new ResizeObserver(() => {
+        if (!el.current || el.current.offsetWidth === 0 || el.current.offsetHeight === 0) return;
+        map.invalidateSize();
+      });
+      resize.observe(el.current);
       mapRef.current = map;
+      setZoomLevel(map.getZoom());
       setReady(true);
     });
     return () => {
       cancelled = true;
+      resize?.disconnect();
       mapRef.current?.remove();
       mapRef.current = null;
     };
@@ -89,20 +93,39 @@ export function MapView({
     if (!ready || !L || !map || !layer) return;
     layer.clearLayers();
     markers.current.clear();
-    for (const p of pins) {
+    const groups = clusterPins(pins, zoomLevel);
+    for (const g of groups) {
+      if (g.kind === "cluster") {
+        const icon = L.divIcon({
+          className: "",
+          html: `<div class="kv-cluster" role="img" aria-label="${g.count} homes">${g.count}</div>`,
+          iconSize: [0, 0],
+        });
+        const mk = L.marker([g.lat, g.lng], { icon, keyboard: true, title: `${g.count} homes. Zoom in.` });
+        mk.on("click", () => {
+          const b = L.latLngBounds(g.pins.map((p) => [p.lat, p.lng] as [number, number]));
+          if (b.getNorthEast().equals(b.getSouthWest())) map.setView(b.getCenter(), Math.min(map.getZoom() + 2, 16));
+          else map.fitBounds(b.pad(0.3), { maxZoom: map.getZoom() + 2 });
+        });
+        mk.addTo(layer);
+        continue;
+      }
+      const p = g.pin;
       const cls = `${p.listing_type === "rent" ? "rent" : ""} ${p.status === "active" ? "" : "closed"}`;
       const icon = L.divIcon({ className: "", html: `<div class="kv-pin ${cls}">${pinLabel(p.price)}</div>`, iconSize: [0, 0] });
-      const mk = L.marker([p.lat, p.lng], { icon, riseOnHover: true });
+      const mk = L.marker([p.lat, p.lng], { icon, riseOnHover: true, keyboard: true, title: listingPrice(p.price, p.listing_type) });
       const d = details[p.id];
       const href = `/property/${p.id}`;
+      const demo = p.is_demo || d?.is_demo;
       mk.bindPopup(
         d
           ? `<a href="${href}" style="display:block;width:220px;color:inherit;text-decoration:none">
                <img src="${esc(d.photos[0] ?? "")}" style="width:100%;height:120px;object-fit:cover;border-radius:8px" alt=""/>
                <div style="font-weight:700;font-size:16px;margin-top:6px">${esc(listingPrice(d.price, d.listing_type))}</div>
                <div style="font-size:12px">${d.bhk ? d.bhk + " BHK · " : ""}${d.carpet_sqft.toLocaleString("en-IN")} sq ft</div>
-               <div style="font-size:12px;color:#64748b">${esc(d.locality)}</div></a>`
-          : `<a href="${href}" style="font-weight:700">${esc(listingPrice(p.price, p.listing_type))} — view home</a>`,
+               <div style="font-size:12px;color:#64748b">${esc(d.locality)}</div>
+               ${demo ? `<div style="margin-top:4px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#64748b">Demo data</div>` : ""}</a>`
+          : `<a href="${href}" style="font-weight:700;color:inherit;text-decoration:none">${esc(listingPrice(p.price, p.listing_type))} — view home</a>${demo ? `<div style="margin-top:4px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#64748b">Demo data</div>` : ""}`,
         { closeButton: false, offset: [0, -18] },
       );
       mk.on("mouseover", () => onHoverRef.current?.(p.id));
@@ -121,18 +144,17 @@ export function MapView({
         map.setView(center, zoom, { animate: false });
       }
     }
-    densityRef.current();
-  }, [pins, ready, fitKey, details, center, zoom]);
+    armed.current = true;
+  }, [pins, ready, fitKey, details, center, zoom, zoomLevel]);
 
   useEffect(() => {
     for (const [id, mk] of markers.current) {
       const node = mk.getElement()?.firstElementChild;
       if (!node) continue;
       node.classList.toggle("hot", id === hoverId);
-      if (id === hoverId) mk.setZIndexOffset(1000);
-      else mk.setZIndexOffset(0);
+      mk.setZIndexOffset(id === hoverId ? 1000 : 0);
     }
-  }, [hoverId, pins]);
+  }, [hoverId, pins, zoomLevel]);
 
-  return <div ref={el} className="h-full w-full bg-[#e8eef3]" />;
+  return <div ref={el} className="h-full w-full bg-[#e8eef3]" role="region" aria-label="Map of listings" />;
 }

@@ -24,6 +24,7 @@ describe("Nakshly Estimate", () => {
     expect(e.low).toBeLessThan(e.value);
     expect(e.high).toBeGreaterThan(e.value);
     expect(e.confidence).toBe("high");
+    expect(e.sample).toBe(false);
   });
   it("fits growth from comparable dates", () => {
     const comps = makeComps(10000, 80, 0.1);
@@ -36,6 +37,11 @@ describe("Nakshly Estimate", () => {
     expect(featureFactor("sale", { ...base, floor: 12 })).toBeGreaterThan(featureFactor("sale", { ...base, floor: 1 }));
     expect(featureFactor("sale", { ...base, ageYears: 2 })).toBeGreaterThan(featureFactor("sale", { ...base, ageYears: 20 }));
     expect(featureFactor("sale", { ...base, facing: "east" })).toBeGreaterThan(featureFactor("sale", { ...base, facing: "south" }));
+  });
+  it("marks an estimate that used demo comparables", () => {
+    const comps = makeComps(10000, 20).map((c) => ({ ...c, is_demo: true }));
+    const e = estimate("sale", { propertyType: "apartment", bhk: 2, carpetSqft: 1000, lat: 12.97, lng: 77.59, locality: "A" }, comps, { now });
+    expect(e?.sample).toBe(true);
   });
   it("falls back to market level with low confidence when comps are scarce", () => {
     const e = estimate("rent", { propertyType: "apartment", bhk: 2, carpetSqft: 800, lat: 0, lng: 0, locality: "X" }, [], { fallbackPpsf: 30 });

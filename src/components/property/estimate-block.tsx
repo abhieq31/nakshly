@@ -26,9 +26,10 @@ export function EstimateBlock({ est, kind, price }: { est: EstimateResult; kind:
       </div>
       <div className="mt-2 flex justify-between text-sm"><span>{f(lo)}</span><span className="text-muted">Estimated range</span><span>{f(hi)}</span></div>
       <p className="mt-4 text-sm text-muted">
-        Based on {est.compsUsed} {kind === "sale" ? "registered sales" : "signed rent agreements"} within 6 km over the last 3 years,
-        adjusted for size, floor, age, furnishing and facing. Prices nearby have moved {est.annualGrowth >= 0 ? "+" : ""}{pct(est.annualGrowth)} a year.
-        This is not an appraisal.
+        {est.compsUsed < 3
+          ? "Too few nearby transactions for a full comparable set, so this falls back to a locality price level."
+          : <>Based on {est.compsUsed} nearby {kind === "sale" ? "sales" : "rent agreements"} within 6 km over the last 3 years{est.sample ? " (demo transactions, not registered deeds)" : ""}, adjusted for size, floor, age, furnishing and facing. Prices nearby have moved {est.annualGrowth >= 0 ? "+" : ""}{pct(est.annualGrowth)} a year.</>}
+        {" "}This is not an appraisal.
       </p>
       {est.comps.length > 0 && (
         <details className="mt-3 text-sm">

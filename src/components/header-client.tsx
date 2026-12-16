@@ -9,13 +9,13 @@ export function MobileMenu({ items }: { items: { href: string; label: string }[]
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button className="-ml-1 rounded p-1 lg:hidden" aria-label="Menu" onClick={() => setOpen(true)}>
+      <button type="button" className="-ml-1 rounded-lg p-2 lg:hidden" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(true)}>
         <Menu className="h-6 w-6" />
       </button>
       {open && (
         <div className="fixed inset-0 z-[1200] bg-black/40 lg:hidden" onClick={() => setOpen(false)}>
-          <nav className="h-full w-72 bg-white p-4 shadow-xl" onClick={(e) => e.stopPropagation()}>
-            <button className="mb-4 rounded p-1" aria-label="Close menu" onClick={() => setOpen(false)}>
+          <nav className="h-full w-72 max-w-[85vw] overflow-y-auto bg-white p-4 shadow-xl" role="dialog" aria-modal="true" aria-label="Menu" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
+            <button type="button" className="mb-4 rounded-lg p-2" aria-label="Close menu" onClick={() => setOpen(false)}>
               <X className="h-6 w-6" />
             </button>
             {items.map((n) => (
