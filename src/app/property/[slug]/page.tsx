@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { BadgeCheck, Bath, BedDouble, Building, CalendarClock, Car, Compass, Eye, Layers, Ruler, Sofa, TrendingDown, TrendingUp } from "lucide-react";
+import { BadgeCheck, Bath, BedDouble, Building, CalendarClock, Car, Compass, Layers, Ruler, Sofa, TrendingDown, TrendingUp } from "lucide-react";
 import { getProperty, nearbyClosed, priceHistory, propertyEstimates, recordView, similarHomes, type PropertyDetail } from "@/lib/queries/properties";
 import { trend } from "@/lib/queries/market";
 import { landlordRating } from "@/lib/queries/agreements";
@@ -128,7 +128,7 @@ async function Detail({ params, searchParams }: Props) {
               <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${p.status === "active" ? (sale ? "bg-brand-soft text-brand-dark" : "bg-emerald-50 text-good") : "bg-slate-100 text-slate-700"}`}>
                 ● {p.status === "active" ? (sale ? (p.possession === "under_construction" ? "New launch · For sale" : "For sale") : "For rent") : p.status === "sold" ? "Sold" : p.status === "rented" ? "Rented" : "Off market"}
               </span>
-              {p.verified && <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-good"><BadgeCheck className="h-3.5 w-3.5" /> Verified listing</span>}
+              {p.verified && !p.is_demo && <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-good"><BadgeCheck className="h-3.5 w-3.5" /> Verified listing</span>}
               {p.posted_by === "owner" && (
                 <span className="rounded-full bg-orange-50 px-2.5 py-1 text-xs font-semibold text-accent">
                   Owner listing · you save ~{sale ? priceLabel(p.price * 0.01) : inr(p.price)} brokerage
@@ -167,7 +167,7 @@ async function Detail({ params, searchParams }: Props) {
             )}
             <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted">
               <span>{timeAgo(p.created_at)} on Nakshly</span>
-              <span className="flex items-center gap-1"><Eye className="h-4 w-4" /> {p.views.toLocaleString("en-IN")} views</span>
+              {!p.is_demo && <span>{p.views.toLocaleString("en-IN")} views</span>}
               <span>{p.posted_by === "owner" ? "Posted by owner" : p.posted_by === "builder" ? "Posted by builder" : "Posted by agent"}</span>
             </div>
           </header>
@@ -291,7 +291,7 @@ async function Detail({ params, searchParams }: Props) {
             <p className="mt-2 text-xs text-muted">Pin shows the approximate location. Exact address is shared after you contact the {who.kind}.</p>
             {closed.length > 0 && (
               <div className="mt-5">
-                <p className="mb-2 font-semibold">Recent {sale ? "registered sales" : "signed rentals"} nearby</p>
+                <p className="mb-2 font-semibold">Recent {sale ? "sales" : "rentals"} nearby{closed.every((c) => c.is_demo) ? " · demo data" : ""}</p>
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[420px] text-left text-sm">
                     <thead className="border-b border-line text-muted"><tr><th className="py-2">Date</th><th>Home</th><th>{sale ? "Price" : "Rent"}</th><th>Per sq ft</th></tr></thead>

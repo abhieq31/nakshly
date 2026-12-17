@@ -13,7 +13,7 @@ export default function Page() {
         <ul className="mt-3 list-disc space-y-2 pl-6">
           <li><b>One home, one listing.</b> Owners verify once; duplicates get merged rather than multiplied.</li>
           <li><b>Published agent fees.</b> Agents list their RERA registration and what they charge on their profile.</li>
-          <li><b>Transaction-based prices.</b> Trends and estimates use registered sales and signed agreements, not asking prices.</li>
+          <li><b>Transaction-based prices.</b> Trends and estimates are built from sales and signed agreements, not asking prices. This build uses sample transactions; see below.</li>
           <li><b>Owner listings with zero brokerage</b> are marked clearly on every card.</li>
         </ul>
         <h2 id="data" className="mt-10 scroll-mt-20 text-2xl font-bold">How the Nakshly Estimate works</h2>

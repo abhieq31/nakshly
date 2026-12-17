@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { CITIES } from "@/lib/geo";
 import { db } from "@/lib/db";
+import { likeContains } from "@/lib/search-params";
 
 export type Suggestion = { type: "city" | "locality" | "project"; label: string; sub: string; city: string; q?: string; id?: number };
 
@@ -17,15 +18,17 @@ export async function GET(req: NextRequest) {
     }
   }
   const q = await db();
+  const like = likeContains(term);
   const projects = await q<{ id: number; name: string; city: string; locality: string }>(
-    "select id, name, city, locality from projects where name ilike $1 limit 4",
-    [`%${term}%`],
+    "select id, name, city, locality from projects where name ilike $1 escape '\\' limit 4",
+    [like],
   );
   for (const p of projects) out.push({ type: "project", label: p.name, sub: `${p.locality}`, city: p.city, id: p.id });
-  // Localities typed in by users that aren't in our list.
+  // Skip the listings scan once cities, localities and projects already fill the menu.
+  if (out.length >= 8) return NextResponse.json(out.slice(0, 10));
   const extra = await q<{ city: string; locality: string }>(
-    "select distinct city, locality from properties where locality ilike $1 limit 8",
-    [`%${term}%`],
+    "select distinct city, locality from properties where locality ilike $1 escape '\\' limit 8",
+    [like],
   );
   for (const e of extra) {
     if (!out.some((o) => o.type === "locality" && o.label.toLowerCase() === e.locality.toLowerCase() && o.city === e.city)) {

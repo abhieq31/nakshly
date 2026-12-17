@@ -19,10 +19,10 @@ export default function HomePage() {
         <Skyline />
         <div className="relative mx-auto flex min-h-[440px] max-w-7xl flex-col justify-center px-4 py-16">
           <h1 className="max-w-2xl text-4xl font-extrabold leading-tight tracking-tight text-white sm:text-5xl">
-            Every home in India, on one map. No brokerage.
+            Homes for sale and rent, on one map.
           </h1>
           <p className="mb-6 mt-3 max-w-xl text-lg text-white/85">
-            Talk to owners directly. See price history, the Nakshly Estimate and the land records before you pay a rupee.
+            Price history, a comparable-sales estimate, and a link to the state land-record portal — on every listing. Owner listings carry no brokerage.
           </p>
           <HeroSearch />
           <p className="mt-4 text-sm text-white/70">Early access: listings marked <b>Demo</b> are samples while we bring owners on board city by city. <Link href="/list-free" className="underline">List your home free</Link>.</p>
@@ -31,7 +31,7 @@ export default function HomePage() {
 
       <section className="mx-auto grid grid-cols-1 max-w-7xl gap-6 px-4 py-14 md:grid-cols-3">
         {[
-          { icon: <Home className="h-10 w-10" />, title: "Buy a home", body: "Search verified flats, villas and plots with price history and an independent estimate on every home.", href: "/buy", cta: "Browse homes" },
+          { icon: <Home className="h-10 w-10" />, title: "Buy a home", body: "Search flats, villas and plots on a map, with price history and an estimate on every home.", href: "/buy", cta: "Browse homes" },
           { icon: <HandCoins className="h-10 w-10" />, title: "Sell a home", body: "Get a free estimate, list directly to buyers, or compare agents who publish their fees up front.", href: "/sell", cta: "See your options" },
           { icon: <KeyRound className="h-10 w-10" />, title: "Rent a home", body: "Owner listings with zero brokerage, one renter profile for every application and clear move-in costs.", href: "/rent", cta: "Find rentals" },
         ].map((c) => (
@@ -54,8 +54,8 @@ export default function HomePage() {
             <p className="text-sm font-semibold uppercase tracking-wide text-brand">Nakshly Estimate</p>
             <h2 className="mt-2 text-3xl font-bold tracking-tight">Know what any home is worth — before you negotiate.</h2>
             <p className="mt-3 text-muted">
-              Our model reads nearby registered sales and signed rent agreements, adjusts for floor, age, furnishing and Vastu facing,
-              and shows you the comparables it used. No black box.
+              The model compares a home with nearby sales and rents, then adjusts for floor, age, furnishing and facing,
+              and shows the comparables it used. On this demo those comparables are sample transactions.
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link href="/home-value" className="btn">Estimate my home</Link>
@@ -106,7 +106,7 @@ export default function HomePage() {
           {[
             [<ShieldCheck key="i" className="h-6 w-6" />, "RERA, front and centre", "New projects show their RERA number. Agents show their RERA agent registration. Check it before you pay."],
             [<HandCoins key="i" className="h-6 w-6" />, "Fees you can see", "Agents publish their fee — flat or percentage — on their profile. Owner listings have no brokerage."],
-            [<ChartIcon key="i" className="h-6 w-6" />, "Real prices, not asks", "Market trends use registered sales and signed rent agreements, so you see what homes actually go for."],
+            [<ChartIcon key="i" className="h-6 w-6" />, "Prices from transactions", "Trends are computed from sales and signed rents, not asking prices. This demo uses sample transactions."],
             [<FileSearch key="i" className="h-6 w-6" />, "7/12 to Khatauni, explained", "Every listing links to the official land record portal for its state — AnyROR, Mahabhumi, Bhoomi, UP Bhulekh — so you can check the owner yourself."],
           ].map(([icon, t, d]) => (
             <div key={t as string} className="rounded-xl border border-line p-5">
@@ -155,7 +155,7 @@ async function Cities() {
   return (
     <section className="mx-auto max-w-7xl px-4 pt-16">
       <h2 className="text-2xl font-bold tracking-tight">Explore cities</h2>
-      <p className="text-muted">Median price per sq ft (carpet) from the last six months of transactions</p>
+      <p className="text-muted">Median ₹/sq ft from the last six months of sample transactions. Not registered sale prices.</p>
       <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {stats.map((s) => (
           <Link key={s.city} href={`/buy/${s.city}`} className="card p-4 transition hover:border-brand hover:shadow-md">

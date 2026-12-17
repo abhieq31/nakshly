@@ -48,7 +48,7 @@ export default function SellPage() {
           {[
             ["Gather documents", "Sale deed / title chain, Index-II or registration copy, latest property tax receipt, society NOC and share certificate, OC/CC for newer buildings."],
             ["Clear dues", "Pay property tax, society maintenance and utility bills. Get a loan closure letter and collect originals if the home is mortgaged."],
-            ["Price with data", "Use the Nakshly Estimate and recent registered sales nearby rather than asking prices on other portals."],
+            ["Price with data", "Use the Nakshly Estimate and recent nearby sales rather than asking prices on other portals. The demo runs this on sample transactions."],
             ["Agreement to sell", "Sign an agreement with the token amount, timeline and who bears which costs. Have a lawyer review it."],
             ["TDS and capital gains", "Buyers deduct 1% TDS on homes above ₹50 L. Plan for capital gains tax and any reinvestment exemption."],
             ["Registration", "Execute the sale deed at the sub-registrar's office with stamp duty paid by the buyer; hand over keys and originals."],

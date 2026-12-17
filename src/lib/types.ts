@@ -26,7 +26,7 @@ export type CardListing = {
   price_cut?: number | null;
 };
 
-export type Pin = { id: number; lat: number; lng: number; price: number; listing_type: "sale" | "rent"; status: string };
+export type Pin = { id: number; lat: number; lng: number; price: number; listing_type: "sale" | "rent"; status: string; is_demo: boolean };
 
 export type SearchParams = {
   mode: Mode;

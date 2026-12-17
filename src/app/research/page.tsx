@@ -7,14 +7,14 @@ import { CITY_BY_SLUG } from "@/lib/geo";
 import { inr, pct } from "@/lib/format";
 import { Footer } from "@/components/footer";
 
-export const metadata: Metadata = { title: "India housing market trends", description: "Median home prices and rents per sq ft by city and locality, from transaction data." };
+export const metadata: Metadata = { title: "India housing market trends", description: "Median home prices and rents per sq ft by city, computed from the demo transaction set. Not registered sale prices." };
 
 export default function Page() {
   return (
     <>
       <div className="mx-auto max-w-6xl px-4 py-10">
         <h1 className="text-4xl font-extrabold tracking-tight">Housing market trends</h1>
-        <p className="mt-2 max-w-3xl text-muted">Medians from registered sales and signed rent agreements over the last six months, per sq ft of carpet area. Year-on-year compares with the same six months a year earlier.</p>
+        <p className="mt-2 max-w-3xl text-muted">Demo figures: medians from sample transactions over the last six months, per sq ft of carpet area. Not registered sale prices. Year-on-year compares with the same six months a year earlier.</p>
         <Suspense fallback={<div className="mt-8 h-64 animate-pulse rounded-xl bg-paper" />}><Table /></Suspense>
       </div>
       <Footer />
@@ -43,7 +43,7 @@ async function Table() {
           ))}
         </tbody>
       </table>
-      <p className="mt-4 text-xs text-muted">Built from demo data in this build. Connect registration data sources to publish real figures.</p>
+      <p className="mt-4 text-xs text-muted">Sample data only. Connect registration records before treating any figure as a market price.</p>
     </div>
   );
 }

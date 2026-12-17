@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, List, Map as MapIcon } from "lucide-react";
 import type { CardListing, Mode, Pin, SearchParams } from "@/lib/types";
 import { PROPERTY_TYPES } from "@/lib/types";
 import { priceLabel } from "@/lib/format";
-import { searchPath, toQuery } from "@/lib/search-params";
+import { parseSearch, searchPath, toQuery } from "@/lib/search-params";
 import { saveSearch } from "@/lib/actions/homes";
 import { PropertyCard } from "../property-card";
 import { LocationSearch } from "../location-search";
@@ -37,32 +37,66 @@ export function SearchView({
   const [moveSearch, setMoveSearch] = useState(true);
   const [fitKey, setFitKey] = useState(() => JSON.stringify({ ...initialParams, bounds: undefined, page: undefined }));
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
-  const [, start] = useTransition();
   const listRef = useRef<HTMLDivElement>(null);
   const reqId = useRef(0);
   const first = useRef(true);
+  const writeHistory = useRef<"push" | "replace" | "skip">("push");
+  const moveSearchRef = useRef(true);
+  const moveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    moveSearchRef.current = moveSearch;
+    if (!moveSearch && moveTimer.current) clearTimeout(moveTimer.current);
+  }, [moveSearch]);
 
   const run = useCallback(async (p: SearchParams) => {
     const id = ++reqId.current;
     setLoading(true);
-    const qs = toQuery(p);
-    const r = await fetch(`/api/search?mode=${p.mode}${p.city ? `&city=${p.city}` : ""}${qs ? `&${qs}` : ""}`);
-    if (id !== reqId.current) return;
-    if (r.ok) setRes(await r.json());
-    setLoading(false);
+    try {
+      const qs = toQuery(p);
+      const r = await fetch(`/api/search?mode=${p.mode}${p.city ? `&city=${encodeURIComponent(p.city)}` : ""}${qs ? `&${qs}` : ""}`);
+      if (id !== reqId.current) return;
+      if (r.ok) setRes(await r.json());
+    } finally {
+      if (id === reqId.current) setLoading(false);
+    }
   }, []);
 
+  // Update the URL without a server round-trip. The results already come from /api/search.
   useEffect(() => {
     if (first.current) {
       first.current = false;
       return;
     }
-    start(() => router.replace(searchPath(params), { scroll: false }));
+    const path = searchPath(params);
+    const current = window.location.pathname + window.location.search;
+    const mode = writeHistory.current;
+    writeHistory.current = "push";
+    if (mode !== "skip" && path !== current) {
+      window.history[mode === "replace" ? "replaceState" : "pushState"](null, "", path);
+    }
     run(params);
-  }, [params, router, run]);
+  }, [params, run]);
+
+  useEffect(() => {
+    const onPop = () => {
+      const url = new URL(window.location.href);
+      const seg = url.pathname.split("/").filter(Boolean);
+      if (seg[0] !== initialParams.mode || (seg[1] || undefined) !== initialParams.city) return;
+      const next = parseSearch(initialParams.mode, initialParams.city, url.searchParams);
+      writeHistory.current = "skip";
+      setFitKey(JSON.stringify({ ...next, bounds: undefined, page: undefined }));
+      setParams(next);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [initialParams.mode, initialParams.city]);
+
+  useEffect(() => () => { if (moveTimer.current) clearTimeout(moveTimer.current); }, []);
 
   // Filter changes re-fit the map; map moves don't.
   const update = (patch: Partial<SearchParams>, refit = true) => {
+    writeHistory.current = patch.page != null && Object.keys(patch).every((k) => k === "page") ? "replace" : "push";
     setParams((p) => {
       const next = { ...p, ...patch, page: patch.page ?? 1 };
       if (refit) {
@@ -75,9 +109,17 @@ export function SearchView({
   };
 
   const onMove = useCallback((b: Bounds) => {
-    if (!moveSearch) return;
-    setParams((p) => ({ ...p, bounds: b, page: 1 }));
-  }, [moveSearch]);
+    if (!moveSearchRef.current) return;
+    if (moveTimer.current) clearTimeout(moveTimer.current);
+    moveTimer.current = setTimeout(() => {
+      writeHistory.current = "replace";
+      setParams((p) => {
+        const prev = p.bounds;
+        if (prev && Math.abs(prev.n - b.n) < 1e-4 && Math.abs(prev.s - b.s) < 1e-4 && Math.abs(prev.e - b.e) < 1e-4 && Math.abs(prev.w - b.w) < 1e-4) return p;
+        return { ...p, bounds: b, page: 1 };
+      });
+    }, 280);
+  }, []);
 
   const details = useMemo(() => Object.fromEntries(res.items.map((i) => [i.id, i])), [res.items]);
   const savedSet = useMemo(() => new Set(res.saved), [res.saved]);
@@ -102,7 +144,7 @@ export function SearchView({
   return (
     <div className="flex h-[calc(100dvh-4rem)] flex-col">
       {/* Filter bar */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-line bg-white px-4 py-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-line bg-white px-4 py-2" role="region" aria-label="Filters">
         <div className="w-full sm:w-72">
           <LocationSearch mode={params.mode} size="sm" defaultValue={params.q ?? cityName ?? ""} />
         </div>
@@ -220,27 +262,28 @@ export function SearchView({
               </div>
             )}
           </Dropdown>
-          <button onClick={onSaveSearch} className="btn whitespace-nowrap py-1.5"><Bell className="h-4 w-4" /> Save search</button>
+          <button type="button" onClick={onSaveSearch} className="btn min-h-10 whitespace-nowrap py-1.5"><Bell className="h-4 w-4" aria-hidden /> Save search</button>
         </div>
         {savedMsg && <span className="text-sm text-good">{savedMsg}</span>}
       </div>
 
       {/* Body */}
       <div className="relative flex min-h-0 flex-1">
-        <div className={`${mobileView === "map" ? "block" : "hidden"} absolute inset-0 md:relative md:block md:w-[52%] lg:w-[56%]`}>
+        <div className={`${mobileView === "map" ? "relative h-full w-full" : "invisible absolute inset-0"} md:visible md:relative md:block md:h-auto md:w-[52%] lg:w-[56%]`}>
           <MapView pins={res.pins} center={center} zoom={zoom} hoverId={hover} details={details} fitKey={fitKey} onMove={onMove} onPinHover={setHover} />
-          <label className="absolute left-3 top-3 z-[500] flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-medium shadow">
-            <input type="checkbox" checked={moveSearch} onChange={(e) => setMoveSearch(e.target.checked)} /> Search as I move the map
+          <label className="absolute left-3 top-3 z-[500] flex min-h-10 items-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-medium shadow">
+            <input type="checkbox" checked={moveSearch} onChange={(e) => setMoveSearch(e.target.checked)} /> Search as I move
           </label>
           {loading && <div className="absolute left-1/2 top-3 z-[500] -translate-x-1/2 rounded-full bg-ink px-3 py-1 text-xs text-white">Loading…</div>}
         </div>
         <div ref={listRef} className={`${mobileView === "list" ? "block" : "hidden"} w-full overflow-y-auto md:block md:w-[48%] lg:w-[44%]`}>
-          <div className="px-4 pb-16 pt-3">
+          <div className="px-4 pb-24 pt-3 md:pb-16">
             <h1 className="text-xl font-bold tracking-tight">{title}</h1>
             <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
               <span>{res.total.toLocaleString("en-IN")} {res.total === 1 ? "result" : "results"}{params.bounds ? " in this map area" : ""}</span>
-              <label className="flex items-center gap-1">Sort:
-                <select className="rounded-md border-0 bg-transparent font-semibold text-brand outline-none" value={params.sort ?? ""} onChange={(e) => update({ sort: e.target.value || undefined }, false)}>
+              <label className="flex items-center gap-1">
+                <span>Sort</span>
+                <select aria-label="Sort results" className="rounded-md border-0 bg-transparent font-semibold text-brand outline-none" value={params.sort ?? ""} onChange={(e) => update({ sort: e.target.value || undefined }, false)}>
                   <option value="">Recommended</option>
                   <option value="newest">Newest</option>
                   <option value="price_asc">Price (low to high)</option>
@@ -272,8 +315,10 @@ export function SearchView({
           </div>
         </div>
         <button
+          type="button"
           onClick={() => setMobileView((v) => (v === "list" ? "map" : "list"))}
-          className="fixed bottom-5 left-1/2 z-[600] flex -translate-x-1/2 items-center gap-2 rounded-full bg-ink px-5 py-3 text-sm font-semibold text-white shadow-lg md:hidden"
+          aria-pressed={mobileView === "map"}
+          className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-1/2 z-[600] flex min-h-11 -translate-x-1/2 items-center gap-2 rounded-full bg-ink px-5 py-3 text-sm font-semibold text-white shadow-lg md:hidden"
         >
           {mobileView === "list" ? <><MapIcon className="h-4 w-4" /> Map</> : <><List className="h-4 w-4" /> List</>}
         </button>

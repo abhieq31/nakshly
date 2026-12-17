@@ -16,6 +16,11 @@ const num = (s?: string) => {
   return n == null || !Number.isFinite(n) ? undefined : n;
 };
 
+/** LIKE pattern that treats `%`, `_` and `\` in the user's text as literals. */
+export function likeContains(s: string) {
+  return `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+}
+
 export function parseSearch(mode: Mode, city: string | undefined, raw: Raw): SearchParams {
   const types = get(raw, "type")?.split(",").filter((t) => t in PROPERTY_TYPES);
   const b = get(raw, "bounds")?.split(",").map(Number);

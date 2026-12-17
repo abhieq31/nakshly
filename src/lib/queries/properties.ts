@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "../db";
 import { CITY_BY_SLUG, findMarket } from "../geo";
 import { estimate, type Comp, type EstimateResult } from "../estimate";
+import { likeContains } from "../search-params";
 import type { CardListing, Pin, SearchParams } from "../types";
 
 const CARD_COLS = `p.id, p.listing_type, p.status, p.property_type, p.bhk, p.bathrooms, p.carpet_sqft, p.super_sqft, p.price,
@@ -22,10 +23,13 @@ function where(p: SearchParams) {
   else if (p.mode === "rent") add("p.listing_type = 'rent' and p.status = 'active'");
   else add("p.status in ('sold', 'rented') and p.updated_at > now() - interval '24 months'");
   if (p.city) add("p.city = ?", p.city);
-  if (p.q) add("(p.locality ilike ? or p.society ilike ? or p.address ilike ?)", `%${p.q}%`, `%${p.q}%`, `%${p.q}%`);
+  if (p.q) {
+    const like = likeContains(p.q);
+    add("(p.locality ilike ? escape '\\' or p.society ilike ? escape '\\' or p.address ilike ? escape '\\')", like, like, like);
+  }
   if (p.minPrice) add("p.price >= ?", p.minPrice);
   if (p.maxPrice) add("p.price <= ?", p.maxPrice);
-  if (p.beds) add(p.beds >= 5 ? "p.bhk >= ?" : "p.bhk >= ?", p.beds);
+  if (p.beds) add("p.bhk >= ?", p.beds);
   if (p.baths) add("p.bathrooms >= ?", p.baths);
   if (p.types?.length) add("p.property_type = any(?::text[])", p.types);
   if (p.furnishing) add("p.furnishing = ?", p.furnishing);
@@ -63,7 +67,28 @@ export async function searchProperties(p: SearchParams): Promise<{ total: number
       values,
     ),
     q<{ total: number }>(`select count(*)::int as total from properties p ${sql}`, values),
-    q<Pin>(`select p.id, p.lat, p.lng, p.price, p.listing_type, p.status from properties p ${sql} order by ${order} limit 600`, values),
+    // Keep every pin up to 2,500. Above that, keep a spread across the result
+    // extent so one corner cannot crowd the rest of the map off. Zooming in
+    // sets bounds, and a viewport under the cap returns every home in view.
+    q<Pin>(
+      `select id, lat, lng, price, listing_type, status, is_demo from (
+         select id, lat, lng, price, listing_type, status, is_demo,
+                count(*) over () as n,
+                row_number() over (
+                  partition by width_bucket(lat, min_lat, max_lat + 1e-6, 12),
+                               width_bucket(lng, min_lng, max_lng + 1e-6, 12)
+                  order by id
+                ) as cell_rn
+         from (
+           select p.id, p.lat, p.lng, p.price, p.listing_type, p.status, p.is_demo,
+                  min(p.lat) over () as min_lat, max(p.lat) over () as max_lat,
+                  min(p.lng) over () as min_lng, max(p.lng) over () as max_lng
+           from properties p ${sql}
+         ) bounds
+       ) sampled
+       where n <= 2500 or cell_rn <= 8`,
+      values,
+    ),
   ]);
   return { total, items, pins };
 }
@@ -147,10 +172,11 @@ export async function priceHistory(id: number) {
 export async function compsNear(kind: "sale" | "rent", city: string, lat: number, lng: number) {
   const q = await db();
   return q<Comp>(
-    `select price, carpet_sqft, bhk, property_type, floor, age_years, lat, lng, date, locality from transactions
+    `select price, carpet_sqft, bhk, property_type, floor, age_years, lat, lng, date, locality, is_demo from transactions
      where kind = $1 and city = $2 and lat between $3 - 0.06 and $3 + 0.06 and lng between $4 - 0.06 and $4 + 0.06
        and date > now() - interval '36 months'
-     limit 600`,
+     order by ((lat - $3) * (lat - $3) + (lng - $4) * (lng - $4)), date desc
+     limit 240`,
     [kind, city, lat, lng],
   );
 }
@@ -187,8 +213,8 @@ export async function similarHomes(p: PropertyDetail, limit = 8) {
 
 export async function nearbyClosed(p: PropertyDetail, limit = 6) {
   const q = await db();
-  return q<{ price: number; bhk: number; carpet_sqft: number; date: string; locality: string; property_type: string }>(
-    `select price, bhk, carpet_sqft, date, locality, property_type from transactions
+  return q<{ price: number; bhk: number; carpet_sqft: number; date: string; locality: string; property_type: string; is_demo: boolean }>(
+    `select price, bhk, carpet_sqft, date, locality, property_type, is_demo from transactions
      where kind = $1 and city = $2 and lat between $3 - 0.02 and $3 + 0.02 and lng between $4 - 0.02 and $4 + 0.02
      order by date desc limit ${limit}`,
     [p.listing_type, p.city, p.lat, p.lng],

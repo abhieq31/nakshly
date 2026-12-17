@@ -34,7 +34,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
             <div style={{ fontSize: 36, opacity: 0.8, marginTop: 8 }}>{`${p.locality}, ${CITY_BY_SLUG[p.city]?.name ?? p.city}`}</div>
           </div>
         ) : (
-          <div style={{ fontSize: 72, fontWeight: 900, marginTop: "auto" }}>Every home in India, on one map.</div>
+          <div style={{ fontSize: 72, fontWeight: 900, marginTop: "auto" }}>Homes for sale and rent, on one map.</div>
         )}
       </div>
     ),

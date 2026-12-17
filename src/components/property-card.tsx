@@ -35,7 +35,7 @@ export function PropertyCard({ l, saved = false, onHover, compact }: { l: CardLi
     >
       <div className={`relative ${compact ? "aspect-[16/10]" : "aspect-[3/2]"} overflow-hidden bg-paper`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={l.photos[0] ?? "/img/demo/tower/1.svg"} alt="" loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
+        <img src={l.photos[0] ?? "/img/demo/tower/1.svg"} alt={`${l.bhk ? `${l.bhk} BHK ` : ""}${PROPERTY_TYPES[l.property_type] ?? "Home"} in ${l.locality}${l.is_demo ? ", demo photo" : ""}`} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
         <div className="absolute left-2 top-2 flex flex-wrap gap-1">
           {badge && <span className={`rounded-md px-2 py-1 text-xs font-semibold shadow-sm ${badge.cls}`}>{badge.text}</span>}
           {l.is_demo && <span className="rounded-md bg-black/55 px-2 py-1 text-xs font-medium text-white">Demo</span>}
@@ -47,7 +47,7 @@ export function PropertyCard({ l, saved = false, onHover, compact }: { l: CardLi
       <div className="p-3">
         <div className="flex items-center gap-2">
           <p className="text-xl font-bold tracking-tight">{listingPrice(l.price, l.listing_type)}</p>
-          {l.verified && <BadgeCheck className="h-4 w-4 text-good" aria-label="Verified" />}
+          {l.verified && !l.is_demo && <BadgeCheck className="h-4 w-4 text-good" aria-label="Verified" />}
         </div>
         <p className="mt-0.5 text-sm">
           {l.bhk > 0 && <><b>{l.bhk}</b> BHK · </>}

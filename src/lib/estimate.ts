@@ -35,6 +35,8 @@ export type Comp = {
   lng: number;
   date: string | Date;
   locality: string;
+  /** True when this comparable is generated sample data, not a registered deed. */
+  is_demo?: boolean;
 };
 
 export type Subject = Features & { lat: number; lng: number; locality: string };
@@ -47,6 +49,8 @@ export type EstimateResult = {
   confidence: "high" | "medium" | "low";
   compsUsed: number;
   annualGrowth: number;
+  /** At least one comparable is demo data. */
+  sample: boolean;
   comps: (Comp & { weight: number; distanceKm: number })[];
 };
 
@@ -135,7 +139,8 @@ export function estimate(kind: Kind, subject: Subject, comps: Comp[], opts: { no
   if (prepared.length < 3) {
     if (!opts.fallbackPpsf) return null;
     const value = opts.fallbackPpsf * subject.carpetSqft * subjFactor;
-    return { value, low: value * 0.8, high: value * 1.2, ppsf: value / subject.carpetSqft, confidence: "low", compsUsed: prepared.length, annualGrowth: 0, comps: [] };
+    // fallbackPpsf comes from the illustrative locality levels in geo.ts, not from deeds.
+    return { value, low: value * 0.8, high: value * 1.2, ppsf: value / subject.carpetSqft, confidence: "low", compsUsed: prepared.length, annualGrowth: 0, sample: true, comps: [] };
   }
 
   const growth = fitGrowth(prepared.map((x) => ({ months: -x.age, ppsf: x.norm, w: x.w })));
@@ -159,6 +164,7 @@ export function estimate(kind: Kind, subject: Subject, comps: Comp[], opts: { no
     confidence,
     compsUsed: adjusted.length,
     annualGrowth: growth,
+    sample: adjusted.some((x) => x.c.is_demo),
     comps: top,
   };
 }
